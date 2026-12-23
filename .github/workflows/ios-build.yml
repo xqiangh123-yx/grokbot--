@@ -1,0 +1,45 @@
+name: iOS Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "cursor/**"]
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Typecheck and web build
+        run: npm run build
+      - name: Ensure Capacitor iOS project
+        run: |
+          if [ ! -d ios ]; then
+            npx cap add ios
+          fi
+          npx cap sync ios
+          mkdir -p ios/App/App/Assets.xcassets/AppIcon.appiconset
+          cp ios-template/App/App/Info.plist ios/App/App/Info.plist
+          cp ios-template/App/App/Assets.xcassets/AppIcon.appiconset/* ios/App/App/Assets.xcassets/AppIcon.appiconset/
+      - name: Build iOS Simulator app
+        run: |
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ios/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Upload simulator build
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuci-ios-simulator
+          path: ios/DerivedData/Build/Products/Debug-iphonesimulator/App.app

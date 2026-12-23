@@ -133,6 +133,26 @@ export function recordFocus(minutes: number): AppStats {
   return stats;
 }
 
+export function recordOreDrop(): AppStats {
+  const stats = loadStats();
+  stats.focusOres += 1;
+  stats.rocketLevel = Math.min(12, stats.rocketLevel + 1);
+  saveStats(stats);
+  return stats;
+}
+
+export function recordFocusMinutes(minutes: number): AppStats {
+  const stats = loadStats();
+  stats.focusMinutesTotal += minutes;
+  bumpDay(stats, { focusMin: minutes });
+  saveStats(stats);
+  return stats;
+}
+
+export function energyStars(stats = loadStats()): number {
+  return stats.mappings.length * 20 + stats.focusOres * 10 + stats.hearts * 15 + stats.willLitTotal * 5;
+}
+
 export function recordTheater(id: string): AppStats {
   const stats = loadStats();
   if (!stats.theaterCleared.includes(id)) {

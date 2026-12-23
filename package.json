@@ -1,8 +1,8 @@
 {
   "name": "kuci-alchemy-house",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "酷词炼金屋 1.0 — 面向 8 岁二年级孩子的本地 3D 体素成长 App",
+  "description": "酷词炼金屋 2.0 — 面向 8 岁二年级孩子的奶油暖木立体炼金工坊",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 4173",
@@ -12,7 +12,9 @@
     "icons": "python3 scripts/generate-app-icon.py",
     "cap:sync": "npm run build && npx cap sync ios",
     "cap:ios": "npx cap open ios",
-    "test:e2e": "node scripts/e2e-mobile.mjs"
+    "test:unit": "node scripts/test-unit.mjs",
+    "test:e2e": "node scripts/e2e-mobile.mjs",
+    "test": "npm run test:unit && npm run build && npm run test:e2e"
   },
   "dependencies": {
     "@capacitor/core": "^6.2.0",

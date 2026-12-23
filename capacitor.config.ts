@@ -4,10 +4,10 @@ const config: CapacitorConfig = {
   appId: 'com.kuci.alchemyhouse',
   appName: '酷词炼金屋',
   webDir: 'dist',
-  backgroundColor: '#141026',
+  backgroundColor: '#FFF8EC',
   ios: {
     contentInset: 'never',
-    backgroundColor: '#141026',
+    backgroundColor: '#FFF8EC',
     preferredContentMode: 'mobile',
     scheme: 'KuciAlchemyHouse'
   },

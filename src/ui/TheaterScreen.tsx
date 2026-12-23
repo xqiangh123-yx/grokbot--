@@ -1,141 +1,145 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { THEATER_STORIES } from '../data/content';
-import { loadStats, recordTheater } from '../storage/store';
+import { energyStars, loadStats, recordTheater } from '../storage/store';
 import { AUDIO } from '../audio/engine';
-import { WorldCanvas } from './WorldCanvas';
+import { ComicKid, IconBack, IconLoupe, IconMask, IconStar } from './icons';
 
 interface Props {
   onHome: () => void;
 }
 
 export function TheaterScreen({ onHome }: Props) {
-  const [storyId, setStoryId] = useState<string | null>(null);
-  const [panel, setPanel] = useState(0);
-  const [mind, setMind] = useState(false);
-  const [ending, setEnding] = useState<string | null>(null);
+  const [storyId, setStoryId] = useState(THEATER_STORIES[0].id);
+  const [resolved, setResolved] = useState(false);
   const [hint, setHint] = useState('');
   const stats = loadStats();
-  const story = THEATER_STORIES.find((s) => s.id === storyId) || null;
+  const story = THEATER_STORIES.find((s) => s.id === storyId) || THEATER_STORIES[0];
+  const collectedCool = stats.mappings.map((m) => m.coolWord).filter(Boolean);
+  const coolText = collectedCool[0] || story.defaultCool;
+  const stars = energyStars(stats);
+
+  const tabs = useMemo(() => THEATER_STORIES.slice(0, 3), []);
 
   function openStory(id: string) {
     AUDIO.unlock();
     setStoryId(id);
-    setPanel(0);
-    setMind(false);
-    setEnding(null);
+    setResolved(stats.theaterCleared.includes(id));
     setHint('');
     const s = THEATER_STORIES.find((x) => x.id === id)!;
-    AUDIO.speak(s.panels[0]);
-  }
-
-  function nextPanel() {
-    if (!story) return;
-    const n = Math.min(2, panel + 1);
-    setPanel(n);
-    AUDIO.speak(story.panels[n]);
+    AUDIO.playVoice(s.openVoice, s.p1);
   }
 
   function readMind() {
-    if (!story) return;
-    setMind(true);
-    AUDIO.speak(story.mindRead.replace('🔍 ', ''));
+    AUDIO.playVoice('scenario_empathy', story.mind);
   }
 
-  function pick(empathy: boolean, text: string) {
-    if (!story) return;
-    if (!mind) {
-      setHint('先点读心放大镜，看看对方心里在想什么！');
-      AUDIO.speak('先用读心放大镜看看对方心里在想什么！');
-      return;
-    }
+  function pick(empathy: boolean) {
     if (!empathy) {
       setHint(story.retryHint);
-      AUDIO.speak(story.retryHint);
+      AUDIO.playVoice('scenario_wrong', story.retryHint);
       return;
     }
-    setEnding(story.goodEnding);
+    setResolved(true);
+    setHint('');
     recordTheater(story.id);
+    AUDIO.playVoice('scenario_win', story.goodEnding);
     AUDIO.sfxVictory();
-    AUDIO.speak(story.goodEnding);
-    void text;
   }
 
   return (
-    <div className="module-screen" data-testid="theater-screen">
-      <WorldCanvas mode="theater" />
-      <div className="module-hud">
-        <div className="home-top">
-          <div className="comic-pill">💬 读心漫画小剧场</div>
-          <button className="icon-btn" onClick={onHome}>
-            🏠
+    <div className="app-shell s4-screen" data-testid="theater-screen">
+      <div className="app-topbar">
+        <button className="icon-circle-btn" data-testid="theater-home" onClick={onHome}>
+          <IconBack />
+        </button>
+        <div className="topbar-title-pill">
+          <IconMask size={17} /> 酷词小剧场
+        </div>
+        <div className="energy-pill">
+          <IconStar size={15} /> {stars}
+        </div>
+      </div>
+
+      <div className="s4-story-tabs">
+        {tabs.map((s) => (
+          <button
+            key={s.id}
+            className={`story-tab ${s.id === story.id ? 'active' : ''}`}
+            data-testid={`story-${s.id}`}
+            onClick={() => openStory(s.id)}
+          >
+            {s.tab}
           </button>
+        ))}
+      </div>
+      <div className="s4-more-tabs">
+        {THEATER_STORIES.slice(3).map((s) => (
+          <button
+            key={s.id}
+            className={`story-tab compact ${s.id === story.id ? 'active' : ''}`}
+            data-testid={`story-${s.id}`}
+            onClick={() => openStory(s.id)}
+          >
+            {s.tab}
+          </button>
+        ))}
+      </div>
+
+      <div className="comic-board" data-testid="theater-play">
+        <div className="comic-panel">
+          <span className="comic-panel-tag">第 1 格 · 突然发生</span>
+          <div className="comic-scene-row">
+            <ComicKid mood="angry" size={54} />
+            <div className="comic-bubble">{story.p1}</div>
+          </div>
         </div>
 
-        {!story && (
-          <div className="sheet-card theater-list">
-            <div className="sheet-title">选一个今天可能遇到的小剧场</div>
-            {THEATER_STORIES.map((s) => (
-              <button
-                key={s.id}
-                className="story-row"
-                data-testid={`story-${s.id}`}
-                onClick={() => openStory(s.id)}
-              >
-                <span>
-                  {s.ico} {s.title}
-                </span>
-                <span>{stats.theaterCleared.includes(s.id) ? '❤️已通关' : '▶ 开演'}</span>
-              </button>
-            ))}
+        <div className="comic-panel">
+          <span className="comic-panel-tag mind-tag">第 2 格 · 读心放大镜</span>
+          <div className="comic-scene-row">
+            <ComicKid mood="sad" size={54} />
+            <button className="comic-bubble mind mind-btn" data-testid="mind-read" onClick={readMind}>
+              <div className="mind-head">
+                <IconLoupe size={14} /> <span>对方心里话</span>
+              </div>
+              {story.mind}
+            </button>
           </div>
-        )}
+        </div>
 
-        {story && (
-          <div className="comic-stage" data-testid="theater-play">
-            <div className="comic-panel">
-              <div className="comic-kicker">
-                {story.ico} {story.title} · 第 {panel + 1} 格
-              </div>
-              <div className="comic-text">{story.panels[panel]}</div>
+        <div className={`comic-panel ${resolved ? 'resolved' : ''}`}>
+          <span className={`comic-panel-tag ${resolved ? 'ok-tag' : 'wait-tag'}`}>
+            {resolved ? '第 3 格 · 同理心大反转！' : '第 3 格 · 选一句酷词救场'}
+          </span>
+          <div className="comic-scene-row">
+            <ComicKid mood={resolved ? 'happy' : 'angry'} size={54} />
+            <div className={`comic-bubble ${resolved ? 'happy' : ''}`}>
+              {resolved ? story.goodEnding : '火气快冲出来了，快挑一句酷词替换！'}
             </div>
-            {panel < 2 && (
-              <button className="big-action-btn gold" data-testid="theater-next" onClick={nextPanel}>
-                下一格 ▶
-              </button>
-            )}
-            {panel === 2 && !ending && (
-              <>
-                <button className="big-action-btn gold" data-testid="mind-read" onClick={readMind}>
-                  🔍 读心放大镜
-                </button>
-                {mind && <div className="mind-card">{story.mindRead}</div>}
-                {hint && <div className="hint-card">{hint}</div>}
-                <div className="choice-col">
-                  {story.choices.map((c) => (
-                    <button
-                      key={c.id}
-                      className={`choice-btn ${c.empathy ? 'choice-cool' : 'choice-old'}`}
-                      data-testid={c.empathy ? 'choice-empathy' : `choice-${c.id}`}
-                      onClick={() => pick(c.empathy, c.text)}
-                    >
-                      {c.text}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            {ending && (
-              <div className="mind-card" data-testid="theater-ending">
-                ❤️ 同理心红心方块到手！
-                <br />
-                {ending}
-                <button className="big-action-btn green" onClick={() => setStoryId(null)}>
-                  回到剧场门口
-                </button>
-              </div>
-            )}
           </div>
-        )}
+        </div>
+
+        <div className="theater-reward">
+          <span>
+            <IconStar size={16} /> {resolved ? '酷词救场成功！伙伴好感度 +15' : '选一句酷词，看看伙伴表情变化'}
+          </span>
+          <span className="reward-pill">{resolved ? '已通关' : '待选择'}</span>
+        </div>
+        {hint && <div className="hint-card">{hint}</div>}
+      </div>
+
+      <div className="s4-choices">
+        <button
+          className={`choice-card-btn cool ${resolved ? 'picked-good' : ''}`}
+          data-testid="choice-empathy"
+          onClick={() => pick(true)}
+        >
+          <span>{coolText}</span>
+          <span className="choice-badge">酷词替换</span>
+        </button>
+        <button className="choice-card-btn" data-testid="choice-impulse" onClick={() => pick(false)}>
+          <span>{story.impulse}</span>
+        </button>
       </div>
     </div>
   );

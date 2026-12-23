@@ -7,7 +7,6 @@ import { HomeScreen } from './ui/HomeScreen';
 import { ParentGate } from './ui/ParentGate';
 import { ParentSpace } from './ui/ParentSpace';
 import { TheaterScreen } from './ui/TheaterScreen';
-import { WorldCanvas } from './ui/WorldCanvas';
 import { loadStats, type ScreenId } from './storage/store';
 
 export default function App() {
@@ -15,7 +14,6 @@ export default function App() {
   const [gatedFrom, setGatedFrom] = useState<ScreenId>('home');
   const [bedtime, setBedtime] = useState(false);
 
-  const go = useCallback((next: ScreenId) => setScreen(next), []);
   const goHome = useCallback(() => setScreen('home'), []);
   const requestParent = useCallback(() => {
     setGatedFrom(screen);
@@ -49,12 +47,7 @@ export default function App() {
       return <ParentGate onPass={() => setScreen('parent')} onCancel={() => setScreen(gatedFrom === 'parent-gate' ? 'home' : gatedFrom)} />;
     }
     if (screen === 'parent') return <ParentSpace onClose={goHome} />;
-    return (
-      <div className="module-screen">
-        <WorldCanvas mode="home" />
-        <HomeScreen onEnter={(s) => setScreen(s)} onParent={requestParent} />
-      </div>
-    );
+    return <HomeScreen onEnter={(s) => setScreen(s)} onParent={requestParent} />;
   }, [screen, goHome, requestParent, gatedFrom]);
 
   return (

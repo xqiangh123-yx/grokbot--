@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
-import { CREATURES, WILL_CHALLENGES } from '../data/content';
-import { loadStats, recordWill, todayWillLit, updateParentSettings } from '../storage/store';
+import { useEffect, useMemo, useState } from 'react';
+import { WILL_CHALLENGES } from '../data/content';
+import { TROPHY_SHELF } from '../data/alchemy';
+import { energyStars, loadStats, recordWill, todayWillLit } from '../storage/store';
 import { AUDIO } from '../audio/engine';
-import { WorldCanvas } from './WorldCanvas';
+import { CreatureArt, IconBack, IconCheck, IconStar, IconTrophy } from './icons';
 
 interface Props {
   onHome: () => void;
@@ -10,121 +11,114 @@ interface Props {
 
 export function BaseScreen({ onHome }: Props) {
   const [tick, setTick] = useState(0);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [custom, setCustom] = useState('');
+  const [flipped, setFlipped] = useState<string[]>([]);
   const stats = useMemo(() => loadStats(), [tick]);
   const lit = todayWillLit();
-  const maps = (() => {
-    try {
-      return JSON.parse(localStorage.getItem('kuci_3d_v2_mappings') || '[]');
-    } catch {
-      return [];
-    }
-  })();
-  const mapping = maps.find((m: { creatureId: string }) => m.creatureId === selected) || maps[0];
+  const owned = new Set(stats.mappings.map((m) => m.creatureId));
+  const stars = energyStars(stats);
+
+  useEffect(() => {
+    AUDIO.unlock();
+    AUDIO.playVoice('camp_enter', '欢迎来到元素荣誉架，点一点神兽就能看到化学秘密！');
+  }, []);
 
   function light(id: string) {
     AUDIO.unlock();
     recordWill(id);
     AUDIO.sfxMathOk();
-    AUDIO.speak('意志力火焰点亮！闯关塔又叠高一层！');
+    AUDIO.speak('意志力挑战完成！进度会一直保留。');
     setTick((v) => v + 1);
   }
 
-  function addCustom() {
-    const text = custom.trim();
-    if (!text) return;
-    const next = [...stats.customWill, text].slice(0, 4);
-    updateParentSettings({ customWill: next });
-    setCustom('');
-    setTick((v) => v + 1);
+  function flip(id: string) {
+    AUDIO.unlock();
+    setFlipped((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    const item = TROPHY_SHELF.find((c) => c.id === id);
+    if (item && owned.has(id)) AUDIO.playVoice(item.voice, item.phrase);
   }
 
   return (
-    <div className="module-screen" data-testid="base-screen">
-      <WorldCanvas key={tick} mode="camp" />
-      <div className="module-hud base-hud">
-        <div className="home-top">
-          <div className="comic-pill">🏰 意志力挑战塔 & 方块基地</div>
-          <button className="icon-btn" onClick={onHome}>
-            🏠
-          </button>
+    <div className="app-shell s5-screen" data-testid="base-screen">
+      <div className="app-topbar">
+        <button className="icon-circle-btn" data-testid="base-home" onClick={onHome}>
+          <IconBack />
+        </button>
+        <div className="topbar-title-pill">
+          <IconTrophy size={17} /> 炼金基地
         </div>
-        <div className="base-banner">
-          🔥 连胜火焰 {stats.willStreak} · 塔 {Math.max(1, stats.towerLevel)} 层 · 火箭 {Math.max(1, stats.rocketLevel)} 层
-          <div className="tiny-note">断签也不会清零，塔和火焰都会停在这里等你。拖拽可旋转小岛。</div>
+        <div className="energy-pill">
+          <IconStar size={15} /> {stars}
         </div>
-        <div className="sheet-card compact will-sheet">
-          <div className="sheet-title">今日小小意志力挑战</div>
-          <div className="will-grid">
+      </div>
+
+      <div className="s5-body">
+        <div className="shelf-banner">
+          <div>
+            <div className="shelf-title">元素与酷词荣誉架</div>
+            <div className="shelf-sub">点击神兽卡片，翻转看真实化学科普</div>
+          </div>
+          <div className="s1-streak-chip">
+            <IconTrophy size={15} /> {owned.size}/6
+          </div>
+        </div>
+
+        <div className="shelf-grid">
+          {TROPHY_SHELF.map((item) => {
+            const got = owned.has(item.id);
+            const isFlipped = flipped.includes(item.id);
+            return (
+              <button
+                key={item.id}
+                className={`trophy-card ${isFlipped ? 'flipped' : ''} ${got ? 'got' : 'locked'}`}
+                data-testid={`trophy-${item.id}`}
+                onClick={() => got && flip(item.id)}
+              >
+                {isFlipped && got ? (
+                  <>
+                    <span className="trophy-phrase">{item.formula}</span>
+                    <div className="trophy-name">{item.name}</div>
+                    <div className="trophy-fact">{item.fact}</div>
+                  </>
+                ) : (
+                  <>
+                    <CreatureArt id={item.id} size={66} />
+                    <div className="trophy-name">{got ? item.name : '尚未炼成'}</div>
+                    <span className="trophy-phrase">{got ? item.phrase : '去炼金炉收集'}</span>
+                  </>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="will-strip">
+          <div className="will-strip-title">
+            <span>今日小小意志力挑战</span>
+            <span className="will-note">只奖不罚</span>
+          </div>
+          <div className="will-chips">
             {WILL_CHALLENGES.map((c) => (
               <button
                 key={c.id}
-                className={`will-btn ${lit.includes(c.id) ? 'lit' : ''}`}
+                className={`will-chip ${lit.includes(c.id) ? 'done' : ''}`}
                 data-testid={`will-${c.id}`}
                 onClick={() => light(c.id)}
               >
-                {c.ico} {c.label}
-                {lit.includes(c.id) ? ' ✅' : ''}
+                {lit.includes(c.id) ? <IconCheck size={15} /> : <IconStar size={14} fill="#E0C8A0" />}
+                <span>{c.label}</span>
               </button>
             ))}
             {stats.customWill.map((label, i) => (
               <button
                 key={`c-${i}`}
-                className={`will-btn ${lit.includes(`custom-${i}`) ? 'lit' : ''}`}
+                className={`will-chip ${lit.includes(`custom-${i}`) ? 'done' : ''}`}
+                data-testid={`will-custom-${i}`}
                 onClick={() => light(`custom-${i}`)}
               >
-                ⭐ {label}
+                {lit.includes(`custom-${i}`) ? <IconCheck size={15} /> : <IconStar size={14} fill="#E0C8A0" />}
+                <span>{label}</span>
               </button>
             ))}
-          </div>
-          <div className="chip-row">
-            <input
-              className="pm-input"
-              placeholder="家长可加一条自定义挑战"
-              value={custom}
-              onChange={(e) => setCustom(e.target.value)}
-              maxLength={12}
-            />
-            <button className="pm-chip sel" onClick={addCustom}>
-              添加
-            </button>
-          </div>
-        </div>
-        <div className="camp-mapping-card">
-          <div className="cm-top">
-            <span className="cm-badge">🏆 专属替换战绩卡</span>
-            {mapping && (
-              <button
-                className="cm-play-btn"
-                onClick={() => AUDIO.playVoice(mapping.voice, mapping.coolWord)}
-              >
-                🔊 听酷词
-              </button>
-            )}
-          </div>
-          <div className="cm-body">
-            {mapping
-              ? `以后想说「${mapping.badWord}」时（${mapping.scene}）⚡➔ 喊「${mapping.coolWord}」`
-              : '拖拽旋转看基地。先去炼金屋收集 6 只酷词神兽吧！'}
-          </div>
-          <div className="dex-strip">
-            {CREATURES.map((c) => {
-              const got = maps.some((m: { creatureId: string }) => m.creatureId === c.id);
-              return (
-                <button
-                  key={c.id}
-                  className={`dex-slot ${got ? 'got' : ''} ${selected === c.id ? 'active' : ''}`}
-                  onClick={() => {
-                    if (!got) return;
-                    setSelected(c.id);
-                    AUDIO.playVoice(c.voice, c.phrase);
-                  }}
-                >
-                  {c.ico}
-                </button>
-              );
-            })}
           </div>
         </div>
       </div>

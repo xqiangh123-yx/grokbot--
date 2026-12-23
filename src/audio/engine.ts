@@ -646,10 +646,10 @@ export const AUDIO = (() => {
       return {
         ok: true,
         fromCache: res.fromCache,
-        message: res.fromCache ? '✅ 命中本地缓存，零延迟播报成功！' : '✅ 在线语音合成成功，已自动缓存到本机！'
+        message: res.fromCache ? '命中本地缓存，零延迟播报成功！' : '在线语音合成成功，已自动缓存到本机！'
       };
     } catch (err) {
-      return { ok: false, message: '❌ 请求失败：' + (err && err.message ? err.message : '网络或密钥错误') };
+      return { ok: false, message: '请求失败：' + (err && err.message ? err.message : '网络或密钥错误') };
     }
   }
 
